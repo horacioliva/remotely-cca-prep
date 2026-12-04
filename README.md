@@ -11,6 +11,7 @@ Once GitHub Pages is enabled, the live URL is:
 ## What's in here
 
 - `index.html` — the full one-page site (single-file; Roobert + Inter fonts inlined as base64 data URIs)
+- `practice/` — free practice simulator (579 questions, timed mock, study notes) plus the "How to use this" guide. `practice/app/` is a static copy of the Remotely prep kit simulator (built from `remotely-works/anthropic-fundamentals`).
 - This README
 
 ## Enable GitHub Pages (one-time setup)

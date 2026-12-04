@@ -329,6 +329,10 @@
     border: 1px solid rgba(80,71,226,0.18); border-radius: var(--radius-card);
     padding: var(--s-12);
   }
+
+  .prep-doc.featured { grid-column: 1 / -1; background: var(--white); border-color: rgba(80,71,226,0.35); }
+  .prep-doc.featured .prep-doc-icon { background: var(--ink); color: var(--white); }
+
   .prep-materials-header { margin-bottom: var(--s-8); max-width: 720px; }
   .prep-materials-eyebrow {
     font-family: var(--font-head); font-size: 12px; color: var(--purple);
@@ -471,6 +475,7 @@
       <a href="#reality">Exam reality</a>
       <a href="#path">Study path</a>
       <a href="#prep">Exam prep</a>
+      <a href="practice/">Practice</a>
     </div>
     <a class="btn" href="https://weareremotely.typeform.com/to/UCK19Ezl#partner_id=694cb1b6-8dda-4385-a66b-1bac00b54321" target="_blank" rel="noopener">Join the program</a>
   </div>
@@ -806,6 +811,16 @@ Thanks to @Remotely Works for opening the door.
         <p>Start with the official Anthropic materials below — the FAQ covers logistics and eligibility, and the Exam Guide walks the domains you'll be tested on. Pair them with the curated resources above, clear Track A, then book the exam.</p>
       </div>
       <div class="prep-docs">
+        <a class="prep-doc featured" href="practice/">
+          <div class="prep-doc-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <div class="prep-doc-body">
+            <div class="prep-doc-title">Practice simulator — 579 questions, timed mock &amp; study notes</div>
+            <p class="prep-doc-desc">Built by Remotely engineering. Drill by domain, find your weak spots, then run a 60-question / 120-minute mock. Free, no signup, progress saved in your browser.</p>
+            <span class="prep-doc-meta">Free · Open in browser →</span>
+          </div>
+        </a>
         <a class="prep-doc" href="assets/CCA-Foundations-FAQ.pdf" target="_blank" rel="noopener">
           <div class="prep-doc-icon" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
