@@ -11,114 +11,165 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body data-view="home">
   <div class="shell">
-    <header class="topbar">
+    <!-- Global header (hidden during a practice session) -->
+    <header class="topbar" id="topbar">
       <div class="topbar-inner">
-        <button class="brand" id="brandHomeBtn" type="button">
-          <span class="brand-dot"></span>
-          <span class="brand-name">Remotely · CCAF Practice</span>
-        </button>
+        <button class="brand" id="brandHomeBtn" type="button" aria-label="Simulator home">Remotely <span>/ CCA Practice</span></button>
 
-        <nav class="nav" role="tablist">
-          <button class="nav-item active" data-view="practice">Practice</button>
-          <button class="nav-item" data-view="mock">Timed Mock</button>
-          <button class="nav-item" data-view="notes">Study Notes</button>
-          <button class="nav-item" data-view="progress">
+        <nav class="nav" id="mainNav" aria-label="Modes">
+          <button class="nav-item" data-view="practice" type="button">Practice</button>
+          <button class="nav-item" data-view="mock" type="button">Timed mock</button>
+          <button class="nav-item" data-view="notes" type="button">Notes</button>
+          <button class="nav-item" data-view="progress" type="button">
             Progress
             <span class="nav-count hidden" id="missedCountBadge">0</span>
           </button>
         </nav>
 
-        <div class="topbar-meta" id="headerStats">0 / 579</div>
+        <div class="topbar-right">
+          <a class="quiet-link" href="../">How to use this</a>
+          <span class="topbar-meta" id="headerStats">0 / 579</span>
+        </div>
       </div>
     </header>
 
-    <div class="rw-banner" role="note">
-      <span><strong>Practice material, not real exam items.</strong> The 720/1000 line in the mock is a raw-percent estimate, not Anthropic&rsquo;s scaled score. Progress is saved in this browser only.</span>
-      <a href="../">&larr; How to use this</a>
-    </div>
+    <!-- Practice session bar -->
+    <header class="sessionbar" id="sessionBar">
+      <div class="sessionbar-inner">
+        <button class="ghost" id="exitBtn" type="button">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
+          Exit
+        </button>
 
-    <!-- PRACTICE VIEW -->
-    <main class="container" id="view-practice">
-      <div class="controls-row">
-        <select id="filterBattery" class="select-clean" aria-label="Question battery">
-          <option value="all">All Batteries (579)</option>
-          <option value="realistic">Exam-Realistic Pack (20)</option>
-          <option value="official">Official Samples (12)</option>
-          <option value="multi">Multiple-Response (33)</option>
-          <option value="mock">Mock Exam (57)</option>
-          <option value="community">Community Bank (457)</option>
-        </select>
+        <div class="session-wrap">
+          <button class="ghost session-btn" id="sessionBtn" type="button" aria-expanded="false" aria-controls="sessionPanel">
+            <span id="sessionLabel">All questions</span>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
 
-        <select id="filterDomain" class="select-clean" aria-label="Domain">
-          <option value="all">All Domains</option>
-          <option value="1">D1 · Agentic Architecture (27%)</option>
-          <option value="2">D2 · Tool Design &amp; MCP (18%)</option>
-          <option value="3">D3 · Claude Code (20%)</option>
-          <option value="4">D4 · Prompting &amp; Output (20%)</option>
-          <option value="5">D5 · Context &amp; Reliability (15%)</option>
-        </select>
+          <div class="session-panel hidden" id="sessionPanel">
+            <label class="field">
+              <span>Question set</span>
+              <select id="filterBattery" class="select-clean">
+                <option value="all">All sets (579)</option>
+                <option value="realistic">Exam-realistic (20)</option>
+                <option value="official">Official samples (12)</option>
+                <option value="multi">Multiple-response (33)</option>
+                <option value="mock">Mock exam (57)</option>
+                <option value="community">Community (457)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Domain</span>
+              <select id="filterDomain" class="select-clean">
+                <option value="all">All domains</option>
+                <option value="1">D1 · Agentic Architecture (27%)</option>
+                <option value="2">D2 · Tool Design &amp; MCP (18%)</option>
+                <option value="3">D3 · Claude Code (20%)</option>
+                <option value="4">D4 · Prompting &amp; Output (20%)</option>
+                <option value="5">D5 · Context &amp; Reliability (15%)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Task statement</span>
+              <select id="filterTS" class="select-clean">
+                <option value="all">All task statements</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Status</span>
+              <select id="filterStatus" class="select-clean">
+                <option value="all">All</option>
+                <option value="unanswered">Unanswered</option>
+                <option value="missed">Missed</option>
+                <option value="flagged">Flagged</option>
+              </select>
+            </label>
 
-        <select id="filterTS" class="select-clean" aria-label="Task Statement">
-          <option value="all">All Task Statements</option>
-        </select>
+            <div class="switches">
+              <label class="switch"><input type="checkbox" id="toggleFastMode" checked /><span>Check as soon as I pick</span></label>
+              <label class="switch"><input type="checkbox" id="toggleShuffleQ" /><span>Shuffle questions</span></label>
+              <label class="switch"><input type="checkbox" id="toggleShuffleOpt" checked /><span>Shuffle options</span></label>
+            </div>
 
-        <select id="filterStatus" class="select-clean" aria-label="Status">
-          <option value="all">All Status</option>
-          <option value="unanswered">Unanswered</option>
-          <option value="missed">Missed</option>
-          <option value="flagged">Flagged</option>
-        </select>
-
-        <div class="controls-toggles">
-          <label class="chip-toggle" title="Check answer automatically on selection">
-            <input type="checkbox" id="toggleFastMode" checked />
-            <span>Fast</span>
-          </label>
-          <label class="chip-toggle">
-            <input type="checkbox" id="toggleShuffleQ" />
-            <span>Shuffle Qs</span>
-          </label>
-          <label class="chip-toggle">
-            <input type="checkbox" id="toggleShuffleOpt" checked />
-            <span>Shuffle Opts</span>
-          </label>
+            <button class="btn btn-primary btn-block" id="sessionDoneBtn" type="button">Done</button>
+          </div>
         </div>
-      </div>
 
-      <div class="deck-bar">
-        <span id="deckCounter">1 / 579</span>
-        <div class="deck-bar-right">
+        <div class="session-right">
           <span class="timer-subtle" id="questionTimer" title="Target: under 2:00 per question">0:00</span>
-          <button class="text-btn" id="flagBtn" type="button">Flag</button>
+          <button class="ghost" id="flagBtn" type="button" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14V2.5h8l-1.5 3 1.5 3h-8"/></svg>
+            <span id="flagLabel">Flag</span>
+          </button>
         </div>
       </div>
       <div class="thin-progress"><div class="thin-progress-fill" id="progressFill"></div></div>
+    </header>
 
+    <!-- HOME VIEW -->
+    <main class="container container-home" id="view-home">
+      <h1>What do you want to do?</h1>
+      <p class="lead">Pick a mode. You can switch at any time.</p>
+
+      <div class="mode-grid">
+        <button class="mode-card is-primary" id="homeContinueBtn" type="button">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v11l8.5-5.5L7 4.5z"/></svg>
+          <span><b id="homeContinueTitle">Start practice</b><span id="homeContinueSub">All 579 questions</span></span>
+        </button>
+        <button class="mode-card" id="homeMockBtn" type="button">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="11" r="6.5"/><path d="M10 7.5V11l2.2 1.6M8 2.5h4"/></svg>
+          <span><b>Timed mock</b><span>60 questions · 120 min, or a quick 15 in 30 min</span></span>
+        </button>
+        <button class="mode-card" id="homeMissedBtn" type="button">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3.5v3h3"/></svg>
+          <span><b>Drill missed</b><span id="homeMissedSub">Nothing missed yet</span></span>
+        </button>
+        <button class="mode-card" id="homeNotesBtn" type="button">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h8l3 3v11H5V3zM8 9h5M8 12.5h5"/></svg>
+          <span><b>Study notes</b><span>14 notes · start with the cheat sheet</span></span>
+        </button>
+      </div>
+
+      <h2 class="label">Practice by domain</h2>
+      <div class="domain-rows" id="homeDomains"></div>
+
+      <h2 class="label">Or pick a question set</h2>
+      <div class="chip-row" id="homeSets"></div>
+
+      <p class="fineprint">Practice material, not real exam items. The 720 line in the mock is a raw-percent estimate, not Anthropic&rsquo;s scaled score. Progress is saved in this browser only.</p>
+    </main>
+
+    <!-- PRACTICE VIEW -->
+    <main class="container hidden" id="view-practice">
       <div class="empty-state hidden" id="emptyState">
-        <h2 id="emptyTitle">No questions match this filter</h2>
-        <p class="muted" id="emptyDesc">Adjust the battery, domain, or status filter above.</p>
-        <button class="btn btn-primary" id="resetFiltersBtn" type="button">Reset filters</button>
+        <h2 id="emptyTitle">No questions match this session</h2>
+        <p class="muted" id="emptyDesc">Change the set, domain or status.</p>
+        <button class="btn btn-primary" id="resetFiltersBtn" type="button">Show all questions</button>
       </div>
 
       <article class="question-stage" id="questionCard">
-        <div class="q-meta" id="qBadges"></div>
+        <div class="q-top">
+          <span class="mono" id="deckCounter">1 / 579</span>
+          <span class="q-meta" id="qBadges"></span>
+        </div>
         <div class="q-scenario hidden" id="qScenario"></div>
         <div class="q-stem" id="qStem"></div>
         <div class="q-hint" id="qSelectHint"></div>
 
         <div class="options" id="optionsList" role="group" aria-label="Answer options"></div>
 
-        <div class="stage-actions">
-          <div class="stage-nav">
-            <button class="btn btn-subtle" id="prevBtn" type="button">← Previous</button>
-            <button class="btn btn-subtle" id="nextBtn" type="button">Next →</button>
-          </div>
-          <button class="btn btn-primary" id="submitBtn" type="button" disabled>Check answer</button>
-        </div>
+        <section class="feedback hidden" id="feedbackPanel" aria-live="polite"></section>
 
-        <section class="feedback hidden" id="feedbackPanel"></section>
+        <div class="stage-actions">
+          <button class="ghost" id="prevBtn" type="button">Previous</button>
+          <div class="stage-right">
+            <button class="ghost" id="nextBtn" type="button">Skip</button>
+            <button class="btn btn-primary" id="submitBtn" type="button" disabled>Check answer</button>
+          </div>
+        </div>
       </article>
 
       <footer class="shortcuts">
@@ -132,10 +183,9 @@
     <!-- TIMED MOCK VIEW -->
     <main class="container hidden" id="view-mock">
       <section class="mock-intro" id="mockLobby">
-        <div class="eyebrow">Exam Simulation</div>
-        <h1>Timed Mock Exam</h1>
+        <h1>Timed mock exam</h1>
         <p class="lead">
-          Weighted across all five domains (D1 27%, D2 18%, D3 20%, D4 20%, D5 15%) with mixed single-choice and multiple-response questions, shuffled options, and prioritized unseen items.
+          Weighted across the five domains like the real exam (27 / 18 / 20 / 20 / 15%), with single-choice and multiple-response questions. Nothing is graded until you finish.
         </p>
 
         <div class="stat-strip">
@@ -149,25 +199,23 @@
           </div>
           <div class="stat-cell">
             <div class="stat-num">720</div>
-            <div class="stat-label">Estimated pass line (raw %, not Anthropic&rsquo;s scale)</div>
-          </div>
-          <div class="stat-cell">
-            <div class="stat-num">Mixed</div>
-            <div class="stat-label">Single &amp; Multi</div>
+            <div class="stat-label">Estimated pass line</div>
           </div>
         </div>
 
         <div class="btn-row">
           <button class="btn btn-primary btn-lg" id="startMockBtn" type="button">Start 60-question mock</button>
-          <button class="btn btn-subtle btn-lg" id="startMiniMockBtn" type="button">Quick 15-question block (30m)</button>
+          <button class="btn btn-subtle btn-lg" id="startMiniMockBtn" type="button">Quick 15 questions · 30 min</button>
         </div>
+
+        <p class="fineprint">The 720 line is raw percent (correct &divide; total &times; 1000), not Anthropic&rsquo;s scaled score.</p>
       </section>
 
       <section class="hidden" id="mockActive">
         <div class="mock-header">
           <div>
             <strong id="mockProgressLabel">1 / 60</strong>
-            <span class="muted" id="mockAnsweredLabel" style="margin-left:10px">0 answered</span>
+            <span class="muted" id="mockAnsweredLabel">0 answered</span>
           </div>
           <div class="mock-header-right">
             <span class="timer-subtle timer-strong" id="mockCountdown">120:00</span>
@@ -178,17 +226,17 @@
         <div class="mock-dots" id="mockNavigator"></div>
 
         <article class="question-stage">
-          <div class="q-meta-row">
-            <div class="q-meta" id="mockQBadges"></div>
-            <button class="text-btn" id="mockFlagBtn" type="button">Flag</button>
+          <div class="q-top">
+            <span class="q-meta" id="mockQBadges"></span>
+            <button class="ghost ghost-sm" id="mockFlagBtn" type="button">Flag</button>
           </div>
           <div class="q-scenario hidden" id="mockQScenario"></div>
           <div class="q-stem" id="mockQStem"></div>
           <div class="q-hint" id="mockQSelectHint"></div>
           <div class="options" id="mockOptionsList"></div>
           <div class="stage-actions">
-            <button class="btn btn-subtle" id="mockPrevBtn" type="button">← Previous</button>
-            <button class="btn btn-primary" id="mockNextBtn" type="button">Next →</button>
+            <button class="ghost" id="mockPrevBtn" type="button">Previous</button>
+            <button class="btn btn-primary" id="mockNextBtn" type="button">Next</button>
           </div>
         </article>
       </section>
@@ -206,8 +254,8 @@
     <main class="container hidden" id="view-progress">
       <div class="section-head">
         <div>
-          <h1>Progress &amp; Knowledge Gaps</h1>
-          <p class="muted">Tracks accuracy by domain and Task Statement in your browser so you can drill weak spots directly.</p>
+          <h1>Progress</h1>
+          <p class="lead">Accuracy by domain and task statement, so you can drill the weak spots.</p>
         </div>
         <div class="btn-row">
           <button class="btn btn-subtle btn-sm" id="copyGapBtn" type="button">Copy gap summary</button>
@@ -218,42 +266,42 @@
       <div class="stat-strip" id="kpiGrid"></div>
 
       <section class="panel-block">
-        <h2>Domain Mastery</h2>
+        <h2>Domain mastery</h2>
         <div class="domain-list" id="domainBars"></div>
       </section>
 
       <section class="panel-block">
-        <h2>Weakest Task Statements</h2>
+        <h2>Weakest task statements</h2>
         <div class="gap-list" id="weakTsList"></div>
       </section>
 
       <section class="panel-block">
-        <h2>Missed Questions</h2>
+        <h2>Missed questions</h2>
         <div class="gap-list" id="recentMistakesList"></div>
       </section>
     </main>
+
+    <footer class="rw-footer">
+      <p>Prep kit by Jes&uacute;s, Remotely Works engineering. An unofficial community study aid, not affiliated with or endorsed by Anthropic. If a practice question disagrees with the official <a href="../../assets/CCA-Exam-Guide.pdf" target="_blank" rel="noopener">Exam Guide</a>, the guide wins.</p>
+      <p>Community questions are MIT-licensed and adapted from Szymon Paluch, haytamAroui and Connectry LABS, curated via quizmill/pack-claude-cert. <a href="../#credits">Full credits and license</a></p>
+    </footer>
   </div>
 
   <!-- Concept Modal -->
-  <div class="modal-backdrop hidden" id="conceptModal">
+  <div class="modal-backdrop hidden" id="conceptModal" role="dialog" aria-modal="true" aria-labelledby="modalTsTitle">
     <div class="modal">
       <div class="modal-head">
         <div>
-          <div class="eyebrow" id="modalTsPill">TS 1.1</div>
+          <div class="mono" id="modalTsPill">TS 1.1</div>
           <h2 id="modalTsTitle">Concept</h2>
         </div>
-        <button class="text-btn" id="closeModalBtn" type="button">Close</button>
+        <button class="ghost ghost-sm" id="closeModalBtn" type="button">Close</button>
       </div>
       <div class="modal-content prose" id="modalTsBody"></div>
     </div>
   </div>
 
-  <div class="toast hidden" id="toast"></div>
-
-  <footer class="rw-footer">
-    <p><strong>Prep kit by Jes&uacute;s (Remotely Works engineering).</strong> Hosted by Remotely for the Remotely network. Unofficial community study aid; not affiliated with or endorsed by Anthropic. No leaked exam content &mdash; if any practice question disagrees with the official <a href="../../assets/CCA-Exam-Guide.pdf" target="_blank" rel="noopener">Exam Guide</a>, the guide wins.</p>
-    <p>Community questions are MIT-licensed and adapted from: Szymon Paluch (<a href="https://github.com/hculap/claude-certified-architect-practice-exam" target="_blank" rel="noopener">claude-certified-architect-practice-exam</a>), haytamAroui (<a href="https://github.com/haytamAroui/Claude-Certified-Architect" target="_blank" rel="noopener">Claude-Certified-Architect</a>), Connectry LABS (<a href="https://github.com/Connectry-io/connectrylab-architect-cert-mcp" target="_blank" rel="noopener">connectrylab-architect-cert-mcp</a>), curated via <a href="https://github.com/quizmill/pack-claude-cert" target="_blank" rel="noopener">quizmill/pack-claude-cert</a>; study-guide material also draws on KrenilBhikadiya&rsquo;s MIT study guide. Full attribution and license text: <a href="../#credits">practice page credits</a>.</p>
-  </footer>
+  <div class="toast hidden" id="toast" role="status"></div>
 
   <script src="data.js"></script>
   <script src="app.js"></script>

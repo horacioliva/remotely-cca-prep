@@ -13,10 +13,21 @@
   const DOMAINS = DATA.meta.domains;
   const Q_BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
   const STORAGE_KEY = "ccaf_prep_kit_progress_v1";
+  const SESSION_KEY = "ccaf_prep_kit_session_v1";
   const LETTERS = ["A", "B", "C", "D", "E"];
+  const VIEWS = ["home", "practice", "mock", "notes", "progress"];
+  const ALL_FILTERS = { battery: "all", domain: "all", ts: "all", status: "all" };
+  const BATTERY_LABELS = {
+    realistic: "Exam-realistic",
+    official: "Official samples",
+    multi: "Multiple-response",
+    mock: "Mock exam",
+    community: "Community",
+  };
+  const STATUS_LABELS = { unanswered: "Unanswered", missed: "Missed", flagged: "Flagged" };
 
   let progress = loadProgress();
-  let currentView = "practice";
+  let currentView = "home";
   let currentNoteId = NOTES[0] ? NOTES[0].id : null;
 
   // Practice state
@@ -70,6 +81,11 @@
     html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     html = html.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
     html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    // Bare URLs: link them and show only the host, so they cannot stretch a table.
+    html = html.replace(/(^|[\s(])(https?:\/\/[^\s<)]*[^\s<).,;:])/g, (m, pre, url) => {
+      const host = url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
+      return `${pre}<a href="${url}" target="_blank" rel="noopener noreferrer">${host}</a>`;
+    });
     return html;
   }
 
@@ -90,21 +106,33 @@
       }
     }
 
+    let quoteBuf = [];
+    function flushQuote() {
+      if (!quoteBuf.length) return;
+      html += `<blockquote>${quoteBuf.map((l) => `<p>${renderInline(l)}</p>`).join("")}</blockquote>`;
+      quoteBuf = [];
+    }
+
     function flushTable() {
       if (!inTable) return;
-      html += "<table>";
-      tableRows.forEach((row, idx) => {
-        if (idx === 1 && row.every((c) => /^[-: ]+$/.test(c))) return;
-        const tag = idx === 0 ? "th" : "td";
-        html += "<tr>" + row.map((c) => `<${tag}>${renderInline(c)}</${tag}>`).join("") + "</tr>";
-      });
-      html += "</table>";
+      const cells = (row, tag) => "<tr>" + row.map((c) => `<${tag}>${renderInline(c)}</${tag}>`).join("") + "</tr>";
+      const body = tableRows.slice(1).filter((row, idx) => !(idx === 0 && row.every((c) => /^[-: ]+$/.test(c))));
+      html += `<div class="table-wrap"><table class="cols-${tableRows[0].length}"><thead>${cells(tableRows[0], "th")}</thead>`;
+      html += `<tbody>${body.map((row) => cells(row, "td")).join("")}</tbody></table></div>`;
       inTable = false;
       tableRows = [];
     }
 
     for (const rawLine of lines) {
       const line = rawLine.trimEnd();
+      if (/^>\s?/.test(line) && !inCode) {
+        flushList();
+        flushTable();
+        const text = line.replace(/^>\s?/, "");
+        if (text.trim()) quoteBuf.push(text);
+        continue;
+      }
+      flushQuote();
       if (line.startsWith("```")) {
         flushList();
         flushTable();
@@ -144,9 +172,9 @@
       } else if (/^####\s+/.test(line)) {
         flushList();
         html += `<h4>${renderInline(line.replace(/^####\s+/, ""))}</h4>`;
-      } else if (/^>\s?/.test(line)) {
-        flushList();
-        html += `<blockquote>${renderInline(line.replace(/^>\s?/, ""))}</blockquote>`;
+      } else if (/^\s{2,}[-*]\s+/.test(line) && listType && html.endsWith("</li>")) {
+        // Indented bullet: nest it inside the previous list item.
+        html = html.slice(0, -5) + `<ul><li>${renderInline(line.replace(/^\s*[-*]\s+/, ""))}</li></ul></li>`;
       } else if (/^[-*]\s+/.test(line)) {
         if (listType !== "ul") {
           flushList();
@@ -170,6 +198,7 @@
     }
     flushList();
     flushTable();
+    flushQuote();
     if (inCode && codeBuf.length) {
       html += `<pre><code>${escapeHtml(codeBuf.join("\n"))}</code></pre>`;
     }
@@ -230,30 +259,166 @@
     }
   }
 
+  // ==================== SESSION (what is being practised) ====================
+  function getFilters() {
+    return {
+      battery: $("filterBattery").value,
+      domain: $("filterDomain").value,
+      ts: $("filterTS").value,
+      status: $("filterStatus").value,
+    };
+  }
+
+  function setFilters(f) {
+    $("filterBattery").value = f.battery || "all";
+    $("filterDomain").value = f.domain || "all";
+    $("filterTS").value = f.ts || "all";
+    $("filterStatus").value = f.status || "all";
+  }
+
+  function matchesFilters(q, f) {
+    if (f.battery !== "all" && q.battery !== f.battery) return false;
+    if (f.domain !== "all" && String(q.domain) !== String(f.domain)) return false;
+    if (f.ts !== "all" && q.ts !== f.ts) return false;
+    const h = progress.history[q.id];
+    if (f.status === "unanswered" && h) return false;
+    if (f.status === "missed" && (!h || h.lastCorrect !== false)) return false;
+    if (f.status === "flagged" && !progress.flagged[q.id]) return false;
+    return true;
+  }
+
+  function describeSession(f) {
+    const parts = [];
+    if (f.ts !== "all") parts.push(`D${f.ts.split(".")[0]} · TS ${f.ts}`);
+    else if (f.domain !== "all" && DOMAINS[f.domain]) parts.push(`D${f.domain} · ${DOMAINS[f.domain].short}`);
+    if (f.battery !== "all") parts.push(BATTERY_LABELS[f.battery] || f.battery);
+    if (f.status !== "all") parts.push(STATUS_LABELS[f.status] || f.status);
+    return parts.length ? parts.join(" · ") : "All questions";
+  }
+
+  function loadSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      if (s && Q_BY_ID[s.qid]) return { ...ALL_FILTERS, ...s };
+    } catch (_) {}
+    return null;
+  }
+
+  function saveSession(qid) {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ ...getFilters(), qid }));
+    } catch (_) {}
+  }
+
+  function startPractice(filters, opts = {}) {
+    setFilters({ ...ALL_FILTERS, ...filters });
+    switchView("practice");
+    let idx = -1;
+    if (opts.qid) idx = deck.findIndex((q) => q.id === opts.qid);
+    if (idx < 0 && opts.firstUnanswered) idx = deck.findIndex((q) => !progress.history[q.id]);
+    if (idx > 0) {
+      deckIndex = idx;
+      renderCurrentQuestion();
+    }
+  }
+
+  function resumePractice() {
+    const s = loadSession();
+    if (s) startPractice(s, { qid: s.qid });
+    else startPractice(ALL_FILTERS, { firstUnanswered: true });
+  }
+
+  function closeSessionPanel() {
+    $("sessionPanel").classList.add("hidden");
+    $("sessionBtn").setAttribute("aria-expanded", "false");
+  }
+
+  // ==================== HOME ====================
+  function renderHome() {
+    const s = loadSession();
+    let resumed = false;
+    if (s) {
+      const list = QUESTIONS.filter((q) => matchesFilters(q, s));
+      if (list.length) {
+        const idx = Math.max(0, list.findIndex((q) => q.id === s.qid));
+        $("homeContinueTitle").textContent = "Continue practice";
+        $("homeContinueSub").textContent = `${describeSession(s)} · question ${idx + 1} of ${list.length}`;
+        resumed = true;
+      }
+    }
+    if (!resumed) {
+      $("homeContinueTitle").textContent = "Start practice";
+      $("homeContinueSub").textContent = `All ${QUESTIONS.length} questions`;
+    }
+
+    const missed = Object.values(progress.history).filter((h) => h.lastCorrect === false).length;
+    $("homeMissedSub").textContent = missed
+      ? `${missed} question${missed === 1 ? "" : "s"} you got wrong`
+      : "Nothing missed yet";
+
+    const domEl = $("homeDomains");
+    domEl.innerHTML = "";
+    for (let d = 1; d <= 5; d++) {
+      const all = QUESTIONS.filter((q) => q.domain === d);
+      const done = all.filter((q) => progress.history[q.id]).length;
+      const pct = all.length ? (done / all.length) * 100 : 0;
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "domain-row";
+      row.innerHTML = `
+        <span class="mono">D${d}</span>
+        <span class="name">${escapeHtml(DOMAINS[d].name)}</span>
+        <span class="mono weight">${DOMAINS[d].weight}%</span>
+        <span class="bar-track"><span class="bar-fill" style="display:block;width:${pct}%"></span></span>
+        <span class="mono count">${done} / ${all.length}</span>
+      `;
+      row.setAttribute("aria-label", `Practice domain ${d}, ${DOMAINS[d].name}, ${done} of ${all.length} answered`);
+      row.addEventListener("click", () => startPractice({ domain: String(d) }, { firstUnanswered: true }));
+      domEl.appendChild(row);
+    }
+
+    const setEl = $("homeSets");
+    setEl.innerHTML = "";
+    const sets = [["all", "All", QUESTIONS.length]].concat(
+      Object.keys(BATTERY_LABELS).map((k) => [k, BATTERY_LABELS[k], (DATA.meta.counts || {})[k] || 0])
+    );
+    for (const [key, label, count] of sets) {
+      if (!count) continue;
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip";
+      chip.innerHTML = `${escapeHtml(label)} <em>${count}</em>`;
+      chip.addEventListener("click", () => startPractice({ battery: key }, { firstUnanswered: true }));
+      setEl.appendChild(chip);
+    }
+  }
+
   // ==================== PRACTICE ====================
   function rebuildDeck(resetIndex = true) {
-    const battery = $("filterBattery").value;
-    const domain = $("filterDomain").value;
-    const ts = $("filterTS").value;
-    const status = $("filterStatus").value;
+    const filters = getFilters();
     const shuffleQ = $("toggleShuffleQ").checked;
 
-    let filtered = QUESTIONS.filter((q) => {
-      if (battery !== "all" && q.battery !== battery) return false;
-      if (domain !== "all" && String(q.domain) !== domain) return false;
-      if (ts !== "all" && q.ts !== ts) return false;
-      const h = progress.history[q.id];
-      if (status === "unanswered" && h) return false;
-      if (status === "missed" && (!h || h.lastCorrect !== false)) return false;
-      if (status === "flagged" && !progress.flagged[q.id]) return false;
-      return true;
-    });
+    let filtered = QUESTIONS.filter((q) => matchesFilters(q, filters));
 
     if (shuffleQ) filtered = shuffleArray(filtered);
     deck = filtered;
     if (resetIndex || deckIndex >= deck.length) deckIndex = 0;
     optionOrderCache = {};
+    $("sessionLabel").textContent = describeSession(filters);
     renderCurrentQuestion();
+  }
+
+  function setFlagButton(isFlagged) {
+    const btn = $("flagBtn");
+    btn.classList.toggle("flagged", isFlagged);
+    btn.setAttribute("aria-pressed", isFlagged ? "true" : "false");
+    $("flagLabel").textContent = isFlagged ? "Flagged" : "Flag";
+  }
+
+  function updateActionButtons() {
+    const auto = $("toggleFastMode").checked;
+    $("submitBtn").classList.toggle("hidden", !submitted && auto);
+    $("nextBtn").classList.toggle("hidden", submitted);
   }
 
   function getOrderedOptions(q) {
@@ -296,14 +461,12 @@
     selectedOrig = new Set();
     submitted = false;
 
-    $("deckCounter").textContent = `${deckIndex + 1} / ${deck.length}`;
+    $("deckCounter").textContent = `${deckIndex + 1} / ${deck.length} · TS ${q.ts} · ${BATTERY_LABELS[q.battery] || q.batteryLabel}`;
+    $("deckCounter").title = q.id;
     $("progressFill").style.width = `${((deckIndex + 1) / deck.length) * 100}%`;
+    saveSession(q.id);
 
-    const tags = [
-      `<span class="tag">${escapeHtml(q.id)}</span>`,
-      `<span class="tag">${escapeHtml(q.batteryLabel)}</span>`,
-      `<span class="tag">D${q.domain} · TS ${escapeHtml(q.ts)}</span>`,
-    ];
+    const tags = [];
     if (q.selectCount > 1) {
       tags.push(`<span class="tag tag-multi">Select ${q.selectCount}</span>`);
     }
@@ -313,10 +476,7 @@
     }
     $("qBadges").innerHTML = tags.join("");
 
-    const flagBtn = $("flagBtn");
-    const isFlagged = !!progress.flagged[q.id];
-    flagBtn.classList.toggle("flagged", isFlagged);
-    flagBtn.textContent = isFlagged ? "Flagged" : "Flag";
+    setFlagButton(!!progress.flagged[q.id]);
 
     const scen = $("qScenario");
     if (q.scenario) {
@@ -347,10 +507,11 @@
     });
 
     $("prevBtn").disabled = deckIndex === 0;
-    $("nextBtn").textContent = deckIndex === deck.length - 1 ? "Done" : "Next →";
+    $("nextBtn").textContent = deckIndex === deck.length - 1 ? "Finish" : "Skip";
     const sub = $("submitBtn");
     sub.disabled = true;
     sub.textContent = "Check answer";
+    updateActionButtons();
 
     const fb = $("feedbackPanel");
     fb.classList.add("hidden");
@@ -363,7 +524,7 @@
     if (q.selectCount > 1) {
       $("qSelectHint").innerHTML = `Choose <strong>${q.selectCount} options</strong> · ${selectedOrig.size} of ${q.selectCount} selected`;
     } else {
-      $("qSelectHint").textContent = fast ? "Select 1 option — checks automatically" : "Select 1 option";
+      $("qSelectHint").textContent = fast ? "Pick one. It checks as soon as you choose." : "Pick one, then check your answer.";
     }
   }
 
@@ -423,10 +584,12 @@
         btn.insertAdjacentHTML("beforeend", `<span class="opt-status right">Correct</span>`);
       } else if (isRight && !isPicked) {
         btn.classList.add("missed-correct");
-        btn.insertAdjacentHTML("beforeend", `<span class="opt-status right">Missed</span>`);
+        btn.insertAdjacentHTML("beforeend", `<span class="opt-status right">Correct answer</span>`);
       } else if (!isRight && isPicked) {
         btn.classList.add("wrong-chosen");
         btn.insertAdjacentHTML("beforeend", `<span class="opt-status wrong">Your pick</span>`);
+      } else {
+        btn.classList.add("faded");
       }
     });
 
@@ -455,7 +618,8 @@
 
     const sub = $("submitBtn");
     sub.disabled = false;
-    sub.textContent = deckIndex === deck.length - 1 ? "View Progress" : "Next question →";
+    sub.textContent = deckIndex === deck.length - 1 ? "View progress" : "Next question";
+    updateActionButtons();
 
     renderFeedback(q, isCorrect, chosenArr, correctArr, origToDisp, elapsedSec);
   }
@@ -483,67 +647,36 @@
         `</ul>`
       : "";
 
-    let html = "";
-    if (isCorrect) {
+    const time = `<span class="mono">${formatTime(elapsedSec)}</span>`;
+    let html = isCorrect
+      ? `<h3 class="fb-head ok"><span>Correct</span>${time}</h3>`
+      : `<h3 class="fb-head bad"><span>Not quite. You picked ${chosenDisp}; the answer is ${correctDisp}.</span>${time}</h3>`;
+
+    html += `<p class="fb-why">${renderInline(isCorrect ? q.shortWhy || q.fullWhy : q.fullWhy || q.shortWhy)}</p>`;
+    html += rightItems;
+
+    if (q.pattern) {
+      html += `<div class="fb-rule"><div class="fb-rule-label">Exam rule</div>${renderInline(q.pattern)}</div>`;
+    }
+
+    const extraWhy = isCorrect && q.fullWhy && q.fullWhy !== q.shortWhy ? `<p class="fb-why">${renderInline(q.fullWhy)}</p>` : "";
+    if (wrongItems || extraWhy) {
       html += `
-        <div class="fb-block ok">
-          <div class="fb-title"><span>Correct · ${correctDisp}</span><span>${formatTime(elapsedSec)}</span></div>
-          <div>${renderInline(q.shortWhy || q.fullWhy)}</div>
-          ${q.pattern ? `<div style="margin-top:8px"><strong>Rule:</strong> ${renderInline(q.pattern)}</div>` : ""}
-        </div>
+        <details class="fb-more"${isCorrect ? "" : " open"}>
+          <summary>Why the others fail</summary>
+          ${extraWhy}
+          ${wrongItems ? `<ul class="fb-list">${wrongItems}</ul>` : ""}
+        </details>
       `;
-      if (wrongItems || concept || (q.fullWhy && q.fullWhy !== q.shortWhy)) {
-        html += `
-          <details class="fb-more">
-            <summary>Why other options fail &amp; concept note (TS ${escapeHtml(q.ts)})</summary>
-            ${q.fullWhy && q.fullWhy !== q.shortWhy ? `<p>${renderInline(q.fullWhy)}</p>` : ""}
-            ${rightItems}
-            ${wrongItems ? `<ul class="fb-list">${wrongItems}</ul>` : ""}
-            ${concept ? `<div class="prose concept-scroll" style="margin-top:14px">${renderMarkdown(concept.body)}</div>` : ""}
-          </details>
-        `;
-      }
-    } else {
-      const pickedWrong = chosenArr
-        .filter((l) => !correctArr.includes(l))
-        .map((l) => {
-          const r = q.wrongReasons && q.wrongReasons[l];
-          return `<li><strong>Option ${origToDisp[l]}:</strong> ${r ? renderInline(r) : "Does not solve the root requirement in this scenario."}</li>`;
-        })
-        .join("");
+    }
 
+    if (concept) {
       html += `
-        <div class="fb-block bad">
-          <div class="fb-title"><span>Not quite · Picked ${chosenDisp}, correct is ${correctDisp}</span><span>${formatTime(elapsedSec)}</span></div>
-          ${pickedWrong ? `<ul class="fb-list">${pickedWrong}</ul>` : ""}
-        </div>
-        <div class="fb-block">
-          <div class="fb-title"><span>Why ${correctDisp} is right</span></div>
-          <div>${renderInline(q.fullWhy || q.shortWhy)}</div>
-          ${rightItems}
-          ${q.pattern ? `<div style="margin-top:8px"><strong>Exam rule:</strong> ${renderInline(q.pattern)}</div>` : ""}
-        </div>
+        <details class="fb-more">
+          <summary>Concept guide · TS ${escapeHtml(q.ts)} · ${escapeHtml(concept.title)}</summary>
+          <div class="prose concept-scroll">${linkNoteRefs(renderMarkdown(concept.body))}</div>
+        </details>
       `;
-
-      if (concept) {
-        html += `
-          <div class="fb-block concept">
-            <div class="fb-title">
-              <span>Concept Guide · TS ${escapeHtml(q.ts)} — ${escapeHtml(concept.title)}</span>
-            </div>
-            <div class="prose concept-scroll">${renderMarkdown(concept.body)}</div>
-          </div>
-        `;
-      }
-
-      if (wrongItems) {
-        html += `
-          <details class="fb-more">
-            <summary>See why every other option is wrong</summary>
-            <ul class="fb-list">${wrongItems}</ul>
-          </details>
-        `;
-      }
     }
 
     fb.innerHTML = html;
@@ -715,7 +848,7 @@
     });
 
     $("mockPrevBtn").disabled = mockState.index === 0;
-    $("mockNextBtn").textContent = mockState.index === total - 1 ? "Finish & grade" : "Next →";
+    $("mockNextBtn").textContent = mockState.index === total - 1 ? "Finish & grade" : "Next";
   }
 
   function finishMockExam() {
@@ -778,15 +911,22 @@
       })
       .join("");
 
+    // Show the letters as they appeared on screen (options are shuffled per mock).
+    const shown = (q, letters) =>
+      letters
+        .map((l) => LETTERS[mockState.optOrder[q.id].findIndex((o) => o.letter === l)] || l)
+        .sort()
+        .join(", ");
+
     const missedHtml = missed.length
       ? missed
           .map(
             ({ q, chosen, ans }) => `
-            <div class="fb-block" style="margin-bottom:10px">
-              <div class="fb-title"><span>${escapeHtml(q.id)} · TS ${escapeHtml(q.ts)}</span><span>Missed</span></div>
-              <p style="margin:6px 0">${renderInline(q.stem)}</p>
-              <p class="muted" style="font-size:0.84rem;margin:6px 0"><strong>Picked:</strong> ${chosen.length ? chosen.join(", ") : "None"} · <strong>Correct:</strong> ${ans.join(", ")}</p>
-              <p style="font-size:0.88rem;margin:0">${renderInline(q.shortWhy || q.fullWhy)}</p>
+            <div class="fb-block" style="margin-bottom:8px">
+              <div class="fb-title"><span>TS ${escapeHtml(q.ts)} · ${escapeHtml(q.id)}</span></div>
+              <p style="margin:0 0 8px">${renderInline(q.stem)}</p>
+              <p class="muted" style="font-size:13px;margin:0 0 8px">Picked ${chosen.length ? shown(q, chosen) : "nothing"} · Correct ${shown(q, ans)}</p>
+              <p style="margin:0">${renderInline(q.shortWhy || q.fullWhy)}</p>
             </div>
           `
           )
@@ -796,18 +936,18 @@
     resEl.innerHTML = `
       <div class="eyebrow">${passed ? "At or above the 720 estimate" : "Below the 720 estimate"}</div>
       <h1>Estimated score: ${scaled} / 1000</h1>
-      <p class="muted" style="margin:-8px 0 12px">Raw-percent estimate only (correct &divide; total &times; 1000). Anthropic reports a scaled score and does not publish the conversion. The real benchmark is Anthropic&rsquo;s official practice exam &mdash; aim for 900/1000 there before you book.</p>
+      <p class="muted" style="margin:0 0 12px;max-width:68ch">Raw-percent estimate only (correct &divide; total &times; 1000). Anthropic reports a scaled score and does not publish the conversion. The real benchmark is Anthropic&rsquo;s official practice exam &mdash; aim for 900/1000 there before you book.</p>
       <p class="lead">${correct} of ${total} correct (${Math.round((correct / total) * 100)}%). Missed questions are saved in Progress so you can drill them.</p>
-      <div class="btn-row" style="margin-bottom:32px">
+      <div class="btn-row" style="margin-bottom:40px">
         <button class="btn btn-primary" id="mockDrillMissedBtn" type="button">Drill missed questions</button>
         <button class="btn btn-subtle" id="mockNewBtn" type="button">New mock</button>
       </div>
       <div class="panel-block" style="margin-top:0">
-        <h2>Domain Breakdown</h2>
+        <h2>Domain breakdown</h2>
         <div class="domain-list">${domRows}</div>
       </div>
       <div class="panel-block">
-        <h2>Missed Questions (${missed.length})</h2>
+        <h2>Missed questions (${missed.length})</h2>
         ${missedHtml}
       </div>
     `;
@@ -854,10 +994,35 @@
     }
   }
 
+  // Notes cite each other by file name (`07-scenarios.md`); show the title and link it.
+  function linkNoteRefs(html) {
+    return html.replace(/<code>(\d\d-[a-z0-9-]+)\.md<\/code>/g, (m, id) => {
+      const n = NOTES.find((x) => x.id === id);
+      return n ? `<a href="#notes" data-note-id="${escapeHtml(n.id)}">${escapeHtml(n.title)}</a>` : m;
+    });
+  }
+
+  function openNote(id) {
+    if (!NOTES.some((n) => n.id === id)) return;
+    currentNoteId = id;
+    $("conceptModal").classList.add("hidden");
+    switchView("notes");
+  }
+
   function renderNoteContent() {
-    const note = NOTES.find((n) => n.id === currentNoteId) || NOTES[0];
+    const idx = Math.max(0, NOTES.findIndex((n) => n.id === currentNoteId));
+    const note = NOTES[idx];
     if (!note) return;
-    $("notesReader").innerHTML = `<div class="prose">${renderMarkdown(note.content)}</div>`;
+    const prev = NOTES[idx - 1];
+    const next = NOTES[idx + 1];
+    const arrow = (d) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    $("notesReader").innerHTML = `
+      <div class="prose">${linkNoteRefs(renderMarkdown(note.content))}</div>
+      <nav class="note-nav" aria-label="More notes">
+        ${prev ? `<a href="#notes" class="note-nav-link" data-note-id="${escapeHtml(prev.id)}">${arrow("M13 8H3M7 4L3 8l4 4")}<span><small>Previous</small>${escapeHtml(prev.title)}</span></a>` : "<span></span>"}
+        ${next ? `<a href="#notes" class="note-nav-link is-next" data-note-id="${escapeHtml(next.id)}"><span><small>Next</small>${escapeHtml(next.title)}</span>${arrow("M3 8h10M9 4l4 4-4 4")}</a>` : ""}
+      </nav>
+    `;
   }
 
   // ==================== PROGRESS & GAPS ====================
@@ -1016,31 +1181,67 @@
     if (!c) return;
     $("modalTsPill").textContent = `TS ${ts} · Domain ${c.domain}`;
     $("modalTsTitle").textContent = c.title;
-    $("modalTsBody").innerHTML = renderMarkdown(c.body);
+    $("modalTsBody").innerHTML = linkNoteRefs(renderMarkdown(c.body));
     $("conceptModal").classList.remove("hidden");
   }
 
   function switchView(view) {
+    if (!VIEWS.includes(view)) view = "home";
     currentView = view;
+    document.body.dataset.view = view;
     document.querySelectorAll(".nav-item").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === view);
     });
-    $("view-practice").classList.toggle("hidden", view !== "practice");
-    $("view-mock").classList.toggle("hidden", view !== "mock");
-    $("view-notes").classList.toggle("hidden", view !== "notes");
-    $("view-progress").classList.toggle("hidden", view !== "progress");
+    VIEWS.forEach((v) => $("view-" + v).classList.toggle("hidden", v !== view));
+    closeSessionPanel();
 
-    if (view === "practice") rebuildDeck(true);
+    const hash = view === "home" ? "" : "#" + view;
+    if (location.hash !== hash) {
+      history.replaceState(null, "", hash || location.pathname + location.search);
+    }
+
+    if (view === "home") renderHome();
+    else if (view === "practice") rebuildDeck(true);
     else if (view === "notes") {
       renderNotesSidebar();
       renderNoteContent();
     } else if (view === "progress") renderProgressView();
+    window.scrollTo(0, 0);
   }
 
   function bindEvents() {
-    $("brandHomeBtn").onclick = () => switchView("practice");
+    $("brandHomeBtn").onclick = () => switchView("home");
+    $("exitBtn").onclick = () => switchView("home");
     document.querySelectorAll(".nav-item").forEach((b) => {
-      b.addEventListener("click", () => switchView(b.dataset.view));
+      b.addEventListener("click", () => (b.dataset.view === "practice" ? resumePractice() : switchView(b.dataset.view)));
+    });
+
+    $("homeContinueBtn").onclick = resumePractice;
+    $("homeMockBtn").onclick = () => switchView("mock");
+    $("homeNotesBtn").onclick = () => switchView("notes");
+    $("homeMissedBtn").onclick = () => {
+      const any = Object.values(progress.history).some((h) => h.lastCorrect === false);
+      if (any) startPractice({ status: "missed" });
+      else showToast("Nothing missed yet. Answer a few questions first.");
+    };
+
+    $("sessionBtn").onclick = () => {
+      const open = $("sessionPanel").classList.toggle("hidden") === false;
+      $("sessionBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    $("sessionDoneBtn").onclick = closeSessionPanel;
+    document.addEventListener("click", (e) => {
+      const ref = e.target.closest("[data-note-id]");
+      if (ref) {
+        e.preventDefault();
+        openNote(ref.dataset.noteId);
+        return;
+      }
+      if (!e.target.closest(".session-wrap")) closeSessionPanel();
+    });
+    window.addEventListener("hashchange", () => {
+      const v = location.hash.slice(1) || "home";
+      if (v !== currentView) switchView(v);
     });
 
     ["filterBattery", "filterDomain", "filterTS", "filterStatus", "toggleShuffleQ"].forEach((id) => {
@@ -1053,6 +1254,7 @@
     });
     $("toggleFastMode").addEventListener("change", () => {
       if (deck.length) updateSelectHint(deck[deckIndex]);
+      updateActionButtons();
     });
 
     $("resetFiltersBtn").onclick = () => {
@@ -1069,9 +1271,7 @@
       if (progress.flagged[q.id]) delete progress.flagged[q.id];
       else progress.flagged[q.id] = true;
       saveProgress();
-      const isF = !!progress.flagged[q.id];
-      $("flagBtn").classList.toggle("flagged", isF);
-      $("flagBtn").textContent = isF ? "Flagged" : "Flag";
+      setFlagButton(!!progress.flagged[q.id]);
     };
 
     $("prevBtn").onclick = goPrev;
@@ -1131,7 +1331,10 @@
         if (e.key === "Escape") $("conceptModal").classList.add("hidden");
         return;
       }
+      if (e.key === "Escape") closeSessionPanel();
       if (currentView !== "practice" || !deck.length) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target.closest && e.target.closest("summary")) return;
 
       const key = e.key.toUpperCase();
       if (["A", "B", "C", "D", "E"].includes(key) || ["1", "2", "3", "4", "5"].includes(key)) {
@@ -1142,6 +1345,9 @@
           handleOptionClick(deck[deckIndex], ordered[idx].letter);
         }
       } else if (e.key === "Enter") {
+        // Let Enter activate whatever control has focus, except answer options.
+        const t = e.target;
+        if (t.closest && t.closest("button, a") && !t.closest(".option-btn")) return;
         e.preventDefault();
         if (submitted) goNext();
         else submitCurrentQuestion();
@@ -1161,5 +1367,7 @@
   populateTSFilter();
   bindEvents();
   updateHeaderStats();
-  rebuildDeck(true);
+  const initialView = location.hash.slice(1);
+  if (initialView === "practice") resumePractice();
+  else switchView(initialView || "home");
 })();
