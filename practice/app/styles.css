@@ -2,6 +2,7 @@
   --bg: #ffffff;
   --ink: #14151f;
   --ink-hover: #2b2c38;
+  --ink-2: #3b3c48;
   --dim: #5a5b66;
   --mute: #6e6f7a;
   --line: #eaeaee;
@@ -14,6 +15,7 @@
   --red-bg: #fef4f2;
   --amber: #8a5a00;
   --amber-bg: #fdf6e3;
+  --brand: #5047e2;
   --radius: 10px;
   --radius-sm: 8px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -652,7 +654,18 @@ body[data-view="home"] .nav {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  margin-bottom: 20px;
+  margin-bottom: 28px;
+}
+
+.q-count {
+  font-size: 13px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-count strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .q-meta {
@@ -663,63 +676,100 @@ body[data-view="home"] .nav {
 }
 
 .tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
   font-size: 12px;
   font-weight: 500;
   color: var(--dim);
-  background: var(--fill);
-  padding: 3px 9px;
-  border-radius: 99px;
-}
-
-.tag-plain {
-  font-family: var(--font-mono);
-  background: none;
-  padding: 3px 0;
-  color: var(--mute);
-  font-weight: 400;
+  white-space: nowrap;
 }
 
 .tag-multi {
   color: var(--amber);
   background: var(--amber-bg);
+  border-color: transparent;
 }
 
 .tag-right {
   color: var(--green);
   background: var(--green-bg);
+  border-color: transparent;
 }
 
 .tag-wrong {
   color: var(--red);
   background: var(--red-bg);
+  border-color: transparent;
 }
 
+/* The scenario is the one place the brand colour appears on this screen. */
 .q-scenario {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
-  font-weight: 500;
-  color: var(--dim);
-  margin-bottom: 8px;
-}
-
-.q-stem {
-  font-size: 18px;
-  line-height: 1.6;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  color: var(--brand);
   margin-bottom: 12px;
 }
 
-.q-stem p {
+.q-scenario::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5047e2, #e14989);
+}
+
+.q-stem {
+  margin-bottom: 28px;
+}
+
+/* Context reads as body copy; the sentence that asks is the heading. */
+.q-context {
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.q-context.is-solo {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.q-context p {
   margin: 0 0 12px;
 }
 
-.q-stem p:last-child {
+.q-context > :last-child {
   margin-bottom: 0;
 }
 
+.q-ask {
+  margin: 20px 0 0;
+  font-size: 21px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.q-ask:first-child {
+  margin-top: 0;
+}
+
 .q-hint {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--mute);
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 .q-hint strong {
@@ -760,25 +810,38 @@ pre code {
 }
 
 .option-btn {
+  position: relative;
   width: 100%;
   text-align: left;
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px 16px;
+  border-radius: 12px;
+  padding: 15px 16px;
   color: var(--ink);
   font-family: inherit;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.55;
   cursor: pointer;
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  transition: border-color 0.2s, background 0.25s, opacity 0.25s, transform 0.15s var(--ease);
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, opacity 0.25s, transform 0.15s var(--ease);
+}
+
+/* Options arrive one after another when a practice question loads. */
+#optionsList .option-btn {
+  animation: rise-in 0.4s var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
 }
 
 .option-btn:hover:not(.locked) {
+  background: var(--fill);
   border-color: var(--line-strong);
+}
+
+.option-btn:hover:not(.locked) .opt-key {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .option-btn:active:not(.locked) {
@@ -786,23 +849,21 @@ pre code {
 }
 
 .option-btn.selected {
-  background: var(--fill);
   border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
 }
 
 .option-btn.correct,
 .option-btn.missed-correct {
   background: var(--green-bg);
   border-color: var(--green);
-}
-
-.option-btn.missed-correct {
-  border-style: dashed;
+  box-shadow: 0 0 0 1px var(--green);
 }
 
 .option-btn.wrong-chosen {
   background: var(--red-bg);
   border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
 }
 
 .option-btn.locked {
@@ -810,21 +871,23 @@ pre code {
 }
 
 .option-btn.faded {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .opt-key {
-  flex: 0 0 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--fill);
+  flex: 0 0 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
   color: var(--dim);
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   display: grid;
   place-items: center;
-  margin-top: 1px;
-  transition: background 0.25s, color 0.25s;
+  margin-top: -2px;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
 
 .option-btn.multi .opt-key {
@@ -833,17 +896,20 @@ pre code {
 
 .option-btn.selected .opt-key {
   background: var(--ink);
+  border-color: var(--ink);
   color: #fff;
 }
 
 .option-btn.correct .opt-key,
 .option-btn.missed-correct .opt-key {
   background: var(--green);
+  border-color: var(--green);
   color: #fff;
 }
 
 .option-btn.wrong-chosen .opt-key {
   background: var(--red);
+  border-color: var(--red);
   color: #fff;
 }
 
@@ -887,35 +953,62 @@ pre code {
   animation: rise-in 0.4s var(--ease);
 }
 
+.fb-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 8px;
+}
+
 .fb-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+}
+
+.fb-head h3 {
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
 }
 
-.fb-head.ok { color: var(--green); }
-.fb-head.bad { color: var(--red); }
-
 .fb-head .mono {
-  font-weight: 400;
+  margin-left: auto;
+}
+
+.fb-icon {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  animation: pop 0.35s var(--ease);
+}
+
+.fb-card.ok .fb-icon { background: var(--green); }
+.fb-card.bad .fb-icon { background: var(--red); }
+
+.fb-sub {
+  font-size: 14px;
+  color: var(--dim);
 }
 
 .fb-why {
   font-size: 15px;
-  line-height: 1.6;
-  color: var(--dim);
-  margin: 0 0 16px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 0;
 }
 
 .fb-rule {
   background: var(--fill);
-  border-radius: var(--radius);
-  padding: 16px 18px;
-  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  margin-top: 16px;
   font-size: 15px;
   line-height: 1.55;
 }
@@ -1525,6 +1618,11 @@ kbd {
   to { opacity: 1; transform: none; }
 }
 
+@keyframes pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -1564,7 +1662,10 @@ kbd {
   .container {
     padding: 32px 16px 56px;
   }
-  .q-stem {
+  .q-ask {
+    font-size: 19px;
+  }
+  .q-context.is-solo {
     font-size: 17px;
   }
   .domain-row {

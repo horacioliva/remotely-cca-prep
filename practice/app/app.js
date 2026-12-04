@@ -205,6 +205,36 @@
     return html;
   }
 
+  // Split a stem into its context and the actual question (the closing "...?" sentence),
+  // so the thing being asked can be set apart typographically.
+  const ASK_RE = /^([\s\S]*[.!?:]["'”)\]`*]*\s+)((?:[^.!?]|[.!?](?!\s))*\?(?:\s*\([^)]*\))?)\s*$/;
+
+  function renderStem(stem) {
+    const paras = String(stem || "").trim().split(/\n{2,}/);
+    let last = paras.pop() || "";
+    let ask = "";
+    const looksLikeProse = !/^(\||```|[-*]\s|\d+\.\s|>)/m.test(last);
+    if (looksLikeProse && /\?\s*(\([^)]*\))?\s*$/.test(last)) {
+      const m = last.match(ASK_RE);
+      if (m) {
+        paras.push(m[1].trim());
+        ask = m[2].trim();
+      } else {
+        ask = last.trim();
+      }
+      last = "";
+    }
+    if (last) paras.push(last);
+    const context = paras.join("\n\n").trim();
+    return (
+      (context ? `<div class="q-context${ask ? "" : " is-solo"}">${renderMarkdown(context)}</div>` : "") +
+      (ask ? `<h2 class="q-ask">${renderInline(ask.replace(/\s*\n\s*/g, " "))}</h2>` : "")
+    );
+  }
+
+  const ICON_CHECK = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+  const ICON_CROSS = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+
   function shuffleArray(arr) {
     const copy = arr.slice();
     for (let i = copy.length - 1; i > 0; i--) {
@@ -461,12 +491,16 @@
     selectedOrig = new Set();
     submitted = false;
 
-    $("deckCounter").textContent = `${deckIndex + 1} / ${deck.length} · TS ${q.ts} · ${BATTERY_LABELS[q.battery] || q.batteryLabel}`;
+    $("deckCounter").innerHTML = `Question <strong>${deckIndex + 1}</strong> of ${deck.length}`;
     $("deckCounter").title = q.id;
     $("progressFill").style.width = `${((deckIndex + 1) / deck.length) * 100}%`;
     saveSession(q.id);
 
-    const tags = [];
+    const concept = CONCEPTS[q.ts];
+    const tags = [
+      `<span class="tag" title="${escapeHtml(concept ? concept.title : "Task statement " + q.ts)}">TS ${escapeHtml(q.ts)}</span>`,
+      `<span class="tag">${escapeHtml(BATTERY_LABELS[q.battery] || q.batteryLabel)}</span>`,
+    ];
     if (q.selectCount > 1) {
       tags.push(`<span class="tag tag-multi">Select ${q.selectCount}</span>`);
     }
@@ -486,7 +520,7 @@
       scen.classList.add("hidden");
     }
 
-    $("qStem").innerHTML = renderMarkdown(q.stem);
+    $("qStem").innerHTML = renderStem(q.stem);
     updateSelectHint(q);
 
     const ordered = getOrderedOptions(q);
@@ -497,6 +531,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "option-btn" + (q.selectCount > 1 ? " multi" : "");
+      btn.style.setProperty("--i", idx);
       btn.dataset.orig = opt.letter;
       btn.innerHTML = `
         <span class="opt-key">${disp}</span>
@@ -522,9 +557,9 @@
   function updateSelectHint(q) {
     const fast = $("toggleFastMode").checked;
     if (q.selectCount > 1) {
-      $("qSelectHint").innerHTML = `Choose <strong>${q.selectCount} options</strong> · ${selectedOrig.size} of ${q.selectCount} selected`;
+      $("qSelectHint").innerHTML = `Select <strong>${q.selectCount}</strong> answers · ${selectedOrig.size} of ${q.selectCount} chosen`;
     } else {
-      $("qSelectHint").textContent = fast ? "Pick one. It checks as soon as you choose." : "Pick one, then check your answer.";
+      $("qSelectHint").textContent = fast ? "Select one answer" : "Select one answer, then check it";
     }
   }
 
@@ -647,17 +682,19 @@
         `</ul>`
       : "";
 
-    const time = `<span class="mono">${formatTime(elapsedSec)}</span>`;
-    let html = isCorrect
-      ? `<h3 class="fb-head ok"><span>Correct</span>${time}</h3>`
-      : `<h3 class="fb-head bad"><span>Not quite. You picked ${chosenDisp}; the answer is ${correctDisp}.</span>${time}</h3>`;
-
-    html += `<p class="fb-why">${renderInline(isCorrect ? q.shortWhy || q.fullWhy : q.fullWhy || q.shortWhy)}</p>`;
-    html += rightItems;
-
-    if (q.pattern) {
-      html += `<div class="fb-rule"><div class="fb-rule-label">Exam rule</div>${renderInline(q.pattern)}</div>`;
-    }
+    let html = `
+      <div class="fb-card ${isCorrect ? "ok" : "bad"}">
+        <div class="fb-head">
+          <span class="fb-icon">${isCorrect ? ICON_CHECK : ICON_CROSS}</span>
+          <h3>${isCorrect ? "Correct" : "Not quite"}</h3>
+          ${isCorrect ? "" : `<span class="fb-sub">You picked ${chosenDisp}. The answer is ${correctDisp}.</span>`}
+          <span class="mono">${formatTime(elapsedSec)}</span>
+        </div>
+        <p class="fb-why">${renderInline(isCorrect ? q.shortWhy || q.fullWhy : q.fullWhy || q.shortWhy)}</p>
+        ${rightItems}
+        ${q.pattern ? `<div class="fb-rule"><div class="fb-rule-label">Exam rule</div>${renderInline(q.pattern)}</div>` : ""}
+      </div>
+    `;
 
     const extraWhy = isCorrect && q.fullWhy && q.fullWhy !== q.shortWhy ? `<p class="fb-why">${renderInline(q.fullWhy)}</p>` : "";
     if (wrongItems || extraWhy) {
@@ -797,7 +834,7 @@
       nav.appendChild(dot);
     });
 
-    const tags = [`<span class="tag">${escapeHtml(q.id)}</span>`, `<span class="tag">D${q.domain} · TS ${escapeHtml(q.ts)}</span>`];
+    const tags = [];
     if (q.selectCount > 1) tags.push(`<span class="tag tag-multi">Select ${q.selectCount}</span>`);
     $("mockQBadges").innerHTML = tags.join("");
 
@@ -813,12 +850,12 @@
       scen.classList.add("hidden");
     }
 
-    $("mockQStem").innerHTML = renderMarkdown(q.stem);
+    $("mockQStem").innerHTML = renderStem(q.stem);
     const chosen = mockState.answers[q.id] || new Set();
     $("mockQSelectHint").innerHTML =
       q.selectCount > 1
-        ? `Choose <strong>${q.selectCount} options</strong> · ${chosen.size} of ${q.selectCount} selected`
-        : "Select 1 option";
+        ? `Select <strong>${q.selectCount}</strong> answers · ${chosen.size} of ${q.selectCount} chosen`
+        : "Select one answer";
 
     const listEl = $("mockOptionsList");
     listEl.innerHTML = "";
