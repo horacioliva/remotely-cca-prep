@@ -117,9 +117,6 @@
   .btn:hover { background: var(--ink-hover); text-decoration: none; color: var(--white); }
   .btn.secondary { background: var(--gray-btn); color: var(--ink); }
   .btn.secondary:hover { background: var(--gray-btn-hover); color: var(--ink); }
-  .btn.ghost { background: transparent; color: var(--ink); }
-  .btn.ghost:hover { background: var(--gray-btn-hover); }
-
   /* Section base */
   section { padding: var(--s-16) 0; }
   .section-eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--purple); font-weight: 600; font-family: var(--font-head); margin-bottom: var(--s-2); }
@@ -304,25 +301,6 @@
     color: var(--purple); letter-spacing: 0.04em; text-transform: uppercase;
   }
 
-  /* Share-your-win block */
-  .share-block {
-    margin-top: var(--s-12);
-    background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-card);
-    padding: var(--s-8);
-    box-shadow: 0 4px 24px rgba(80,71,226,0.06), 0 2px 12px rgba(225,73,137,0.03);
-  }
-  .share-header h3 { font-size: clamp(20px, 2.6vw, 26px); margin: 0 0 var(--s-2); }
-  .share-header p { color: var(--text-dim); margin: 0 0 var(--s-5); font-size: 15px; line-height: 1.55; }
-  .share-template {
-    background: var(--gray-bg); border: 1px solid var(--border); border-radius: 8px;
-    padding: var(--s-5); margin: 0 0 var(--s-5);
-    font-family: 'SF Mono', 'Menlo', 'Consolas', monospace; font-size: 13.5px;
-    color: var(--ink); line-height: 1.6; white-space: pre-wrap;
-    user-select: all;
-  }
-  .share-actions { display: flex; gap: var(--s-3); flex-wrap: wrap; }
-  .share-actions .btn { font-size: 14px; }
-
   /* Prep materials card */
   .prep-materials {
     background: linear-gradient(135deg, rgba(80,71,226,0.08), rgba(225,73,137,0.05));
@@ -455,9 +433,6 @@
   .footer-copy { color: var(--text-muted); font-size: 12px; }
   .disclaimer { color: var(--text-muted); font-size: 12px; line-height: 1.55; max-width: 760px; }
 
-  /* Utility */
-  .center { text-align: center; }
-  .mt-8 { margin-top: var(--s-8); }
 </style>
 </head>
 <body>
@@ -595,10 +570,6 @@
       </div>
 
     </div>
-
-    <div class="center mt-8">
-      <a class="btn ghost" href="#share">Did you pass? Share your win →</a>
-    </div>
   </div>
 </section>
 
@@ -638,25 +609,6 @@
         <span class="arch-tag">CCAF</span>
       </a>
 
-    </div>
-
-    <div id="share" class="share-block">
-      <div class="share-header">
-        <h3>Just passed? Share your win.</h3>
-        <p>Tag <strong>Remotely Works</strong> on LinkedIn or X — we'll repost it, add you to the wall above, and put your name in front of the technology companies asking for certified architects.</p>
-      </div>
-      <pre class="share-template" id="share-template">🎓 Just earned my Claude Certified Architect — Foundations (CCAF) badge from Anthropic.
-
-[Add a line about your experience — what surprised you, what you'd tell someone starting tomorrow.]
-
-Thanks to @Remotely Works for opening the door.
-
-#CCAF #ClaudeArchitect #AnthropicCertified</pre>
-      <div class="share-actions">
-        <button class="btn" type="button" onclick="copyShareTemplate(this)">Copy template</button>
-        <a class="btn secondary" href="https://www.linkedin.com/feed/?shareActive=true" target="_blank" rel="noopener">Open LinkedIn composer</a>
-        <a class="btn secondary" href="https://twitter.com/intent/tweet?text=%F0%9F%8E%93%20Just%20earned%20my%20Claude%20Certified%20Architect%20%E2%80%94%20Foundations%20%28CCAF%29%20badge%20from%20Anthropic.%0A%0AThanks%20to%20%40remotely_works%20for%20opening%20the%20door.%0A%0A%23CCAF%20%23ClaudeArchitect%20%23AnthropicCertified" target="_blank" rel="noopener">Share on X</a>
-      </div>
     </div>
   </div>
 </section>
@@ -897,42 +849,6 @@ Thanks to @Remotely Works for opening the door.
   </div>
 </footer>
 </main>
-
-<script>
-  // Copy share template to clipboard
-  function copyShareTemplate(btn) {
-    var tpl = document.getElementById('share-template');
-    if (!tpl) return;
-    var text = tpl.innerText;
-    var done = function () {
-      var original = btn.innerText;
-      btn.innerText = 'Copied ✓';
-      btn.disabled = true;
-      setTimeout(function () {
-        btn.innerText = original;
-        btn.disabled = false;
-      }, 2000);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done).catch(function () {
-        // Fallback: select the text for manual copy
-        var range = document.createRange();
-        range.selectNodeContents(tpl);
-        var sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-        done();
-      });
-    } else {
-      var range = document.createRange();
-      range.selectNodeContents(tpl);
-      var sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      done();
-    }
-  }
-</script>
 
 </body>
 </html>
